@@ -183,10 +183,27 @@ Ces critères sont vérifiés automatiquement dans [`tests/test_criteres.py`](te
 
 ## Réalisation
 
-Projet réalisé avec l'assistance de **Claude Code** (assistant de programmation IA d'Anthropic).
+Projet réalisé avec l'assistance de **Claude Code** (assistant de programmation IA d'Anthropic),
+que j'ai utilisé comme un développeur à qui l'on confie des tâches précises.
 
-- **Moi** : définition du projet et du cahier des charges, découpage en étapes, choix de
-  la méthode de travail (une étape et un commit à la fois), validation des résultats,
-  gestion du dépôt Git.
-- **Claude Code** : écriture du code Python et des tests, y compris le modèle physique et
-  le correcteur, ainsi que la rédaction de ce README, sous ma direction.
+### Ma contribution : pilotage du projet
+
+- **Choix du sujet et cahier des charges** : régulateur de vitesse automobile, avec des
+  exigences fonctionnelles (modèle physique, PID, anti-windup, scénarios, Ziegler-Nichols)
+  et des critères de réussite chiffrés (erreur statique < 0,1 km/h, dépassement < 5 %).
+- **Méthode de travail** : j'ai imposé un développement **incrémental**, une fonctionnalité
+  à la fois, chacune testée puis versionnée. Quand la première proposition (une branche Git
+  par étape, plusieurs fichiers d'un coup) ne me convenait pas, je l'ai fait annuler pour
+  repartir pas à pas avec un historique linéaire et lisible.
+- **Validation de l'étape 1 fonction par fonction** (forces, accélération, intégration),
+  chaque fonction étant commitée séparément avec ses tests.
+- **Gestion de version** : commits de l'étape 1 (modèle du véhicule) réalisés par moi,
+  publication sur GitHub, résolution d'un conflit entre le dépôt local et le dépôt distant
+  (`git pull --rebase`).
+
+### Contribution de Claude Code : réalisation technique
+
+- Écriture du code Python et des tests, y compris le modèle physique et le correcteur PID.
+- Propositions techniques que j'ai validées : retard moteur pour rendre Ziegler-Nichols
+  applicable, anti-windup par intégration conditionnelle, dérivée sur la mesure.
+- Rédaction de ce README à partir des résultats des simulations.
