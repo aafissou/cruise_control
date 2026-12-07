@@ -1,0 +1,9 @@
+# Fichiers compilés de Python
+__pycache__/
+*.pyc
+
+# Environnement virtuel
+.venv/
+
+# Cache de pytest
+.pytest_cache/
