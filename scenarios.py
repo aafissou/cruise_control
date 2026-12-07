@@ -95,9 +95,68 @@ def force_equilibre(vitesse, pente, vitesse_vent, params):
             + force_pente(pente, params))
 
 
+class SimulationRegulation:
+    """
+    Simulation pas à pas du véhicule régulé : chaque appel à `avancer()`
+    fait progresser la simulation de dt secondes.
+
+    Utilisée d'un bloc par `simuler_regulation` (calculs, tests) et image par image
+    par la visualisation en temps réel.
+    """
+
+    def __init__(self, params, pid, scenario, dt):
+        self.params = params
+        self.pid = pid
+        self.scenario = scenario
+        self.dt = dt
+
+        self.numero_pas = 0
+        self.vitesse = scenario.vitesse_initiale   # m/s
+        self.position = 0.0                        # distance parcourue (m)
+        self.force_appliquee = 0.0                 # force moteur reçue par la voiture (N)
+
+        pid.reinitialiser()
+        force_initiale = 0.0
+        if scenario.vitesse_initiale > 0:
+            # Le PID est placé en régime établi, comme s'il tenait déjà la vitesse.
+            force_initiale = force_equilibre(scenario.vitesse_initiale, scenario.pente(0.0),
+                                             scenario.vent(0.0), params)
+            pid.demarrer_en_regime_etabli(force_initiale, scenario.vitesse_initiale)
+        self.force_appliquee = force_initiale
+
+        # Retard moteur : une force commandée maintenant n'agit que `retard` secondes plus tard.
+        nombre_pas_retard = int(round(params["retard_moteur_s"] / dt))
+        self.commandes_en_attente = deque([force_initiale] * nombre_pas_retard)
+
+    @property
+    def temps(self):
+        """Instant courant (s)."""
+        return self.numero_pas * self.dt
+
+    def conditions(self):
+        """Consigne (m/s), pente et vent (m/s) à l'instant courant."""
+        t = self.temps
+        return self.scenario.consigne(t), self.scenario.pente(t), self.scenario.vent(t)
+
+    def est_terminee(self):
+        return self.temps >= self.scenario.duree - self.dt / 2
+
+    def avancer(self):
+        """Un pas de dt : le PID commande, le moteur applique (avec retard), la voiture avance."""
+        consigne, pente, vent = self.conditions()
+
+        self.commandes_en_attente.append(self.pid.calculer(consigne, self.vitesse, self.dt))
+        self.force_appliquee = self.commandes_en_attente.popleft()
+
+        accel = acceleration(self.vitesse, self.force_appliquee, pente, vent, self.params)
+        self.position += self.vitesse * self.dt
+        self.vitesse = pas_euler(self.vitesse, accel, self.dt)
+        self.numero_pas += 1
+
+
 def simuler_regulation(params, pid, scenario, dt):
     """
-    Simule le véhicule régulé par le PID pendant le scénario.
+    Simule le véhicule régulé par le PID pendant tout le scénario.
 
     Si la voiture part lancée, le PID est d'abord placé en régime établi
     (comme si le régulateur tenait déjà la vitesse depuis longtemps).
@@ -106,29 +165,17 @@ def simuler_regulation(params, pid, scenario, dt):
     consignes (m/s) et forces moteur réellement appliquées (N).
     """
     nombre_pas = int(round(scenario.duree / dt))
-    temps = np.linspace(0.0, nombre_pas * dt, nombre_pas + 1)
+    temps = np.arange(nombre_pas + 1) * dt
     vitesses = np.zeros(nombre_pas + 1)
     consignes = np.array([scenario.consigne(t) for t in temps])
     forces = np.zeros(nombre_pas + 1)
-    vitesses[0] = scenario.vitesse_initiale
 
-    pid.reinitialiser()
-    force_initiale = 0.0
-    if scenario.vitesse_initiale > 0:
-        force_initiale = force_equilibre(scenario.vitesse_initiale, scenario.pente(0.0),
-                                         scenario.vent(0.0), params)
-        pid.demarrer_en_regime_etabli(force_initiale, scenario.vitesse_initiale)
-
-    # Retard moteur : une force commandée maintenant n'agit que `retard` secondes plus tard.
-    nombre_pas_retard = int(round(params["retard_moteur_s"] / dt))
-    commandes_en_attente = deque([force_initiale] * nombre_pas_retard)
-
+    simulation = SimulationRegulation(params, pid, scenario, dt)
+    vitesses[0] = simulation.vitesse
     for k in range(nombre_pas):
-        t = temps[k]
-        commandes_en_attente.append(pid.calculer(consignes[k], vitesses[k], dt))
-        forces[k] = commandes_en_attente.popleft()
-        accel = acceleration(vitesses[k], forces[k], scenario.pente(t), scenario.vent(t), params)
-        vitesses[k + 1] = pas_euler(vitesses[k], accel, dt)
+        simulation.avancer()
+        forces[k] = simulation.force_appliquee
+        vitesses[k + 1] = simulation.vitesse
 
     forces[-1] = forces[-2]
     return temps, vitesses, consignes, forces

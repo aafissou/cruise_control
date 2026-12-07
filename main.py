@@ -14,7 +14,7 @@ matplotlib.use("Agg")   # pas de fenêtre : on enregistre directement l'image
 import matplotlib.pyplot as plt  # noqa: E402
 
 from indicateurs import calculer_indicateurs  # noqa: E402
-from pid import PID  # noqa: E402
+from pid import creer_pid  # noqa: E402
 from reglage import regler_par_ziegler_nichols  # noqa: E402
 from scenarios import TOUS_LES_SCENARIOS, simuler_regulation  # noqa: E402
 from vehicule import charger_config  # noqa: E402
@@ -24,12 +24,6 @@ FICHIER_REGULATEUR = "config_regulateur.json"
 FICHIER_RESULTAT = "resultat.png"
 FICHIER_COMPARAISON = "comparaison_reglages.png"
 MS_VERS_KMH = 3.6
-
-
-def creer_pid(gains, params):
-    """Crée un PID avec les gains donnés et les limites du moteur."""
-    return PID(gains["kp"], gains["ki"], gains["kd"],
-               params["force_moteur_min_N"], params["force_moteur_max_N"])
 
 
 def simuler_tous(params, jeux_de_gains, dt):

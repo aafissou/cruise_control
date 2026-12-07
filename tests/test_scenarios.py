@@ -9,6 +9,7 @@ from scenarios import (
     MONTEE,
     VENT_DE_FACE,
     Scenario,
+    SimulationRegulation,
     constante,
     echelon,
     force_equilibre,
@@ -107,3 +108,23 @@ def test_changement_de_consigne_suivi(params):
     _, vitesses, consignes, _ = simuler_regulation(params, pid_limite(params, 800, 40, 0),
                                                    CHANGEMENT_CONSIGNE, DT)
     assert vitesses[-1] == pytest.approx(110 * KMH, abs=0.1 * KMH)
+
+
+# ---------------------------------------------------------------------------
+# Simulation pas à pas (utilisée par la visualisation)
+# ---------------------------------------------------------------------------
+
+def test_simulation_pas_a_pas_avance_le_temps_et_la_position(params):
+    """À 90 km/h (25 m/s), en 1 s la voiture parcourt environ 25 m."""
+    simulation = SimulationRegulation(params, pid_limite(params, 800, 40, 0), MONTEE, DT)
+    for _ in range(100):
+        simulation.avancer()
+    assert simulation.temps == pytest.approx(1.0)
+    assert simulation.position == pytest.approx(25.0, rel=0.01)
+
+
+def test_simulation_pas_a_pas_se_termine(params):
+    simulation = SimulationRegulation(params, pid_limite(params, 800, 40, 0), DEMARRAGE, DT)
+    while not simulation.est_terminee():
+        simulation.avancer()
+    assert simulation.temps == pytest.approx(DEMARRAGE.duree)

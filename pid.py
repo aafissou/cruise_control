@@ -88,3 +88,12 @@ class PID:
 
         self.mesure_precedente = mesure
         return self.kd * derivee
+
+
+def creer_pid(gains, params):
+    """
+    Crée un PID à partir d'un jeu de gains {"kp", "ki", "kd"} (config_regulateur.json)
+    et des limites de force du moteur (config_vehicule.json).
+    """
+    return PID(gains["kp"], gains["ki"], gains["kd"],
+               params["force_moteur_min_N"], params["force_moteur_max_N"])

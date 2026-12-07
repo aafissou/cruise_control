@@ -14,8 +14,8 @@ source .venv/bin/activate
 pip install -r requirements.txt
 
 python main.py          # simulations, tableau des indicateurs, resultat.png et comparaison_reglages.png
-python -m pytest        # 54 tests automatiques
-python animation.py     # crée simulation.gif (environ 20 s)
+python -m pytest        # 56 tests automatiques
+python visualisation.py # visualisation animée en temps réel
 ```
 
 ## Modèle du véhicule
@@ -150,13 +150,33 @@ un compromis entre les deux serait une amélioration possible.
 |---|---|---|---|
 | Erreur statique en pente | < 0,1 km/h | 0,002 km/h | ✅ |
 | Dépassement au changement de consigne | < 5 % | 0,54 % | ✅ |
-| Tests automatiques | au vert | 54 tests passent | ✅ |
+| Tests automatiques | au vert | 56 tests passent | ✅ |
 
 Ces critères sont vérifiés automatiquement dans [`tests/test_criteres.py`](tests/test_criteres.py).
 
-## Animation
+## Visualisation animée
 
 ![Animation : arrivée d'une montée de 5 %](simulation.gif)
+
+[`visualisation.py`](visualisation.py) rejoue un scénario en temps réel :
+
+- **le véhicule** sur la route : roues qui tournent, marquages qui défilent à la vitesse
+  de la voiture, route qui s'incline dans la montée (inclinaison exagérée × 4 pour être
+  visible), filets d'air quand le vent souffle ;
+- **le tableau de bord** : vitesse, consigne, erreur, force moteur et détail des forces
+  résistantes (aéro, roulement, pente), pente, vent, distance parcourue, jauge de force
+  qui passe au rouge quand le moteur est saturé ;
+- **les courbes** de vitesse et de force qui se tracent au fil du temps.
+
+```bash
+python visualisation.py                        # montée de 5 % avec le PID
+python visualisation.py vent --correcteur P    # scénarios : demarrage, montee, consigne, vent
+python visualisation.py consigne --lecture 2   # lecture deux fois plus rapide
+python visualisation.py montee --gif simulation.gif   # enregistre le GIF ci-dessus
+```
+
+Touche **espace** : pause / reprise. L'affichage en fenêtre nécessite Tkinter
+(`sudo apt install python3-tk` sous Ubuntu).
 
 ## Structure du projet
 
@@ -169,7 +189,7 @@ Ces critères sont vérifiés automatiquement dans [`tests/test_criteres.py`](te
 ├── indicateurs.py          erreur statique, dépassement, temps de réponse, écart max
 ├── reglage.py              méthode de Ziegler-Nichols
 ├── main.py                 point d'entrée : simulations, tableaux et graphiques
-├── animation.py            création de simulation.gif
+├── visualisation.py        visualisation animée en temps réel (et création du GIF)
 └── tests/                  tests pytest (un fichier par module + critères du cahier des charges)
 ```
 
@@ -179,7 +199,7 @@ Ces critères sont vérifiés automatiquement dans [`tests/test_criteres.py`](te
 - Pas de freinage : le régulateur ne peut pas ralentir activement (force minimale 0 N),
   donc les descentes ne sont pas régulées.
 - Pistes prévues par le cahier des charges : bruit de capteur, retard de mesure,
-  version en C, affichage animé plus complet.
+  version en C (l'affichage animé est fait).
 
 ## Réalisation
 
