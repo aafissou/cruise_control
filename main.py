@@ -1,35 +1,42 @@
 """
 Point d'entrée du projet.
 
-Étape 1 : simulation du véhicule seul avec une force moteur constante
-(boucle ouverte), puis tracé de la vitesse en km/h.
+Étape 2 : régulation de vitesse par PID, de 0 à 90 km/h sur le plat.
 
 Lancement : python main.py
 """
 
 import matplotlib.pyplot as plt
 
-from vehicule import charger_config, simuler
+from pid import PID
+from scenarios import simuler_regulation
+from vehicule import charger_config
 
 FICHIER_CONFIG = "config_vehicule.json"
-FORCE_MOTEUR_N = 500.0   # force moteur constante (N)
-DUREE_S = 300.0          # durée simulée (s)
-PAS_TEMPS_S = 0.01       # pas d'intégration (s)
-MS_VERS_KMH = 3.6        # 1 m/s = 3.6 km/h
+CONSIGNE_KMH = 90.0
+DUREE_S = 100.0
+PAS_TEMPS_S = 0.01
+MS_VERS_KMH = 3.6
+
+KP, KI, KD = 800.0, 40.0, 0.0
 
 
 def main():
     params = charger_config(FICHIER_CONFIG)
+    correcteur = PID(KP, KI, KD)
 
-    temps, vitesses = simuler(params, FORCE_MOTEUR_N, DUREE_S, PAS_TEMPS_S)
+    temps, vitesses, _ = simuler_regulation(params, correcteur,
+                                            CONSIGNE_KMH / MS_VERS_KMH,
+                                            DUREE_S, PAS_TEMPS_S)
     vitesses_kmh = vitesses * MS_VERS_KMH
+    print(f"Vitesse finale : {vitesses_kmh[-1]:.2f} km/h (consigne {CONSIGNE_KMH} km/h)")
 
-    print(f"Vitesse finale : {vitesses_kmh[-1]:.1f} km/h")
-
-    plt.plot(temps, vitesses_kmh)
+    plt.plot(temps, vitesses_kmh, label="Vitesse")
+    plt.axhline(CONSIGNE_KMH, color="gray", linestyle="--", label="Consigne")
     plt.xlabel("Temps (s)")
     plt.ylabel("Vitesse (km/h)")
-    plt.title(f"Boucle ouverte : force moteur constante de {FORCE_MOTEUR_N:.0f} N")
+    plt.title("Régulation PID de 0 à 90 km/h")
+    plt.legend()
     plt.grid(True)
     plt.show()
 
