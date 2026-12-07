@@ -1,5 +1,7 @@
 """Tests du modèle de véhicule. Lancement : python -m pytest"""
 
+import math
+
 import pytest
 
 from vehicule import (
@@ -9,6 +11,7 @@ from vehicule import (
     force_pente,
     force_roulement,
     pas_euler,
+    simuler,
 )
 
 
@@ -129,3 +132,38 @@ def test_pas_euler_calcul():
 def test_pas_euler_pas_de_vitesse_negative():
     """Un fort freinage ne doit pas faire passer la vitesse sous 0."""
     assert pas_euler(0.1, -5.0, 0.1) == pytest.approx(0.0)
+
+
+# ---------------------------------------------------------------------------
+# Simulation en boucle ouverte
+# ---------------------------------------------------------------------------
+
+def test_simulation_voiture_arretee_reste_arretee():
+    """Sans moteur, sur le plat, une voiture à l'arrêt reste à 0."""
+    params = charger_config("config_vehicule.json")
+    _, vitesses = simuler(params, force_moteur=0.0, duree=10.0, dt=0.01)
+    assert max(vitesses) == pytest.approx(0.0)
+
+
+def test_simulation_atteint_la_vitesse_d_equilibre():
+    """
+    Avec une force constante, la vitesse se stabilise quand
+    F_moteur = F_roulement + F_aero, soit v = racine((F - Crr*m*g) / (0.5*rho*Cd*A)).
+    """
+    params = charger_config("config_vehicule.json")
+    force_moteur = 500.0
+    _, vitesses = simuler(params, force_moteur, duree=600.0, dt=0.01)
+
+    force_roulement_plat = 0.012 * 1200 * 9.81
+    coefficient_aero = 0.5 * 1.225 * 0.30 * 2.2
+    vitesse_equilibre = math.sqrt((force_moteur - force_roulement_plat) / coefficient_aero)
+
+    assert vitesses[-1] == pytest.approx(vitesse_equilibre, rel=0.01)
+
+
+def test_simulation_montee_reduit_la_vitesse_finale():
+    """Avec la même force moteur, on va moins vite en montée que sur le plat."""
+    params = charger_config("config_vehicule.json")
+    _, vitesses_plat = simuler(params, 500.0, duree=600.0, dt=0.01)
+    _, vitesses_montee = simuler(params, 500.0, duree=600.0, dt=0.01, pente=0.02)
+    assert vitesses_montee[-1] < vitesses_plat[-1]

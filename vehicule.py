@@ -10,6 +10,8 @@ Toutes les grandeurs sont en unités SI (m, s, kg, N, m/s).
 import json
 import math
 
+import numpy as np
+
 
 def charger_config(chemin_fichier):
     """Lit le fichier JSON des paramètres du véhicule et renvoie un dictionnaire."""
@@ -94,3 +96,22 @@ def pas_euler(vitesse, accel, dt):
     nouvelle_vitesse = vitesse + dt * accel
 
     return max(nouvelle_vitesse, 0.0)
+
+
+def simuler(params, force_moteur, duree, dt,
+            pente=0.0, vitesse_vent=0.0, vitesse_initiale=0.0):
+    """
+    Simule le véhicule en boucle ouverte (force moteur constante, sans régulation).
+
+    Renvoie deux tableaux numpy : les instants (s) et les vitesses (m/s).
+    """
+    nombre_pas = int(round(duree / dt))
+    temps = np.linspace(0.0, nombre_pas * dt, nombre_pas + 1)
+    vitesses = np.zeros(nombre_pas + 1)
+    vitesses[0] = vitesse_initiale
+
+    for k in range(nombre_pas):
+        accel = acceleration(vitesses[k], force_moteur, pente, vitesse_vent, params)
+        vitesses[k + 1] = pas_euler(vitesses[k], accel, dt)
+
+    return temps, vitesses
