@@ -25,3 +25,26 @@ def test_p_seul_laisse_une_erreur_statique():
     _, vitesses, _ = simuler_regulation(params, correcteur, CONSIGNE_MS,
                                         duree=200.0, dt=0.01)
     assert vitesses[-1] < CONSIGNE_MS - 0.1
+
+
+def test_force_reste_dans_les_limites_du_moteur():
+    params = charger_config("config_vehicule.json")
+    correcteur = PID(800.0, 40.0, 0.0,
+                     params["force_moteur_min_N"], params["force_moteur_max_N"])
+    _, _, forces = simuler_regulation(params, correcteur, CONSIGNE_MS,
+                                      duree=100.0, dt=0.01)
+    assert forces.max() <= params["force_moteur_max_N"]
+    assert forces.min() >= params["force_moteur_min_N"]
+
+
+def test_anti_windup_reduit_le_depassement():
+    """Démarrage de 0 à 90 km/h : l'anti-windup doit limiter le dépassement."""
+    params = charger_config("config_vehicule.json")
+    limites = (params["force_moteur_min_N"], params["force_moteur_max_N"])
+
+    avec = PID(800.0, 40.0, 0.0, *limites, anti_windup=True)
+    sans = PID(800.0, 40.0, 0.0, *limites, anti_windup=False)
+    _, vitesses_avec, _ = simuler_regulation(params, avec, CONSIGNE_MS, 100.0, 0.01)
+    _, vitesses_sans, _ = simuler_regulation(params, sans, CONSIGNE_MS, 100.0, 0.01)
+
+    assert vitesses_avec.max() < vitesses_sans.max()

@@ -35,3 +35,35 @@ def test_reinitialiser_efface_l_integrale():
     correcteur.calculer(25.0, 20.0, DT)
     correcteur.reinitialiser()
     assert correcteur.integrale == 0.0
+
+
+# ---------------------------------------------------------------------------
+# Saturation et anti-windup
+# ---------------------------------------------------------------------------
+
+def test_saturation_haute():
+    """Le PID ne peut pas demander plus que la force maximale du moteur."""
+    correcteur = PID(kp=1000.0, ki=0.0, kd=0.0, force_min=0.0, force_max=4000.0)
+    assert correcteur.calculer(30.0, 0.0, DT) == pytest.approx(4000.0)
+
+
+def test_saturation_basse():
+    """Le PID ne peut pas demander moins que la force minimale."""
+    correcteur = PID(kp=1000.0, ki=0.0, kd=0.0, force_min=0.0, force_max=4000.0)
+    assert correcteur.calculer(20.0, 30.0, DT) == pytest.approx(0.0)
+
+
+def test_anti_windup_gele_l_integrale_en_saturation():
+    """Saturé en haut avec une erreur positive : l'intégrale ne doit pas grandir."""
+    correcteur = PID(kp=1000.0, ki=10.0, kd=0.0, force_max=4000.0, anti_windup=True)
+    for _ in range(10):
+        correcteur.calculer(30.0, 0.0, DT)
+    assert correcteur.integrale == pytest.approx(0.0)
+
+
+def test_sans_anti_windup_l_integrale_gonfle():
+    """Même situation sans anti-windup : l'intégrale grandit (c'est le windup)."""
+    correcteur = PID(kp=1000.0, ki=10.0, kd=0.0, force_max=4000.0, anti_windup=False)
+    for _ in range(10):
+        correcteur.calculer(30.0, 0.0, DT)
+    assert correcteur.integrale == pytest.approx(30.0 * DT * 10)

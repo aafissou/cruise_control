@@ -2,20 +2,26 @@
 Correcteur PID du régulateur de vitesse.
 
 Entrée : la consigne et la mesure de vitesse (m/s).
-Sortie : la force moteur demandée (N).
+Sortie : la force moteur demandée (N), limitée entre force_min et force_max.
 
     F = Kp * e + Ki * intégrale(e) + Kd * dérivée
     avec e = consigne - mesure
 """
 
+import math
+
 
 class PID:
-    """Correcteur PID à temps discret."""
+    """Correcteur PID à temps discret, avec saturation et anti-windup."""
 
-    def __init__(self, kp, ki, kd):
+    def __init__(self, kp, ki, kd,
+                 force_min=-math.inf, force_max=math.inf, anti_windup=True):
         self.kp = kp   # gain proportionnel (N par m/s d'erreur)
         self.ki = ki   # gain intégral (N par m d'erreur accumulée)
         self.kd = kd   # gain dérivé (N par m/s² de variation)
+        self.force_min = force_min   # le moteur ne peut pas descendre sous cette force
+        self.force_max = force_max   # ni dépasser celle-ci
+        self.anti_windup = anti_windup
         self.reinitialiser()
 
     def reinitialiser(self):
@@ -24,17 +30,36 @@ class PID:
         self.mesure_precedente = None
 
     def calculer(self, consigne, mesure, dt):
-        """Calcule la force moteur à appliquer pour ce pas de temps."""
+        """Calcule la force moteur (saturée) à appliquer pour ce pas de temps."""
         erreur = consigne - mesure
 
         terme_p = self.kp * erreur
-
-        self.integrale += erreur * dt
-        terme_i = self.ki * self.integrale
-
         terme_d = self._terme_derive(mesure, dt)
 
-        return terme_p + terme_i + terme_d
+        integrale_candidate = self.integrale + erreur * dt
+        force_brute = terme_p + self.ki * integrale_candidate + terme_d
+        force = self._saturer(force_brute)
+
+        if not (self.anti_windup and self._integration_aggrave_saturation(force_brute, force, erreur)):
+            self.integrale = integrale_candidate
+
+        return force
+
+    def _saturer(self, force):
+        """Limite la force entre force_min et force_max (limites physiques du moteur)."""
+        return min(max(force, self.force_min), self.force_max)
+
+    @staticmethod
+    def _integration_aggrave_saturation(force_brute, force, erreur):
+        """
+        Anti-windup par intégration conditionnelle.
+
+        Si la sortie est saturée et que l'erreur pousse encore dans le même sens,
+        intégrer ne sert à rien : l'intégrale gonflerait (« windup ») et provoquerait
+        un gros dépassement plus tard. On gèle donc l'intégrale dans ce cas.
+        """
+        depassement = force_brute - force   # > 0 si saturé en haut, < 0 si en bas
+        return depassement * erreur > 0
 
     def _terme_derive(self, mesure, dt):
         """
