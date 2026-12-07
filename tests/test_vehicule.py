@@ -2,7 +2,14 @@
 
 import pytest
 
-from vehicule import charger_config, force_aero, force_pente, force_roulement
+from vehicule import (
+    acceleration,
+    charger_config,
+    force_aero,
+    force_pente,
+    force_roulement,
+    pas_euler,
+)
 
 
 def test_charger_config_lit_les_parametres():
@@ -86,3 +93,39 @@ def test_force_roulement_plus_faible_en_pente():
     """En pente, la voiture appuie moins sur la route (cos < 1)."""
     params = charger_config("config_vehicule.json")
     assert force_roulement(20.0, 0.05, params) < force_roulement(20.0, 0.0, params)
+
+
+# ---------------------------------------------------------------------------
+# Accélération
+# ---------------------------------------------------------------------------
+
+def test_acceleration_nulle_a_l_arret_sans_moteur():
+    """Voiture arrêtée sur le plat, moteur coupé : elle reste immobile."""
+    params = charger_config("config_vehicule.json")
+    assert acceleration(0.0, 0.0, 0.0, 0.0, params) == pytest.approx(0.0)
+
+
+def test_acceleration_au_demarrage():
+    """À l'arrêt, sur le plat : a = F / m = 1200 N / 1200 kg = 1 m/s²."""
+    params = charger_config("config_vehicule.json")
+    assert acceleration(0.0, 1200.0, 0.0, 0.0, params) == pytest.approx(1.0)
+
+
+def test_acceleration_negative_moteur_coupe():
+    """Moteur coupé en roulant : les forces résistantes ralentissent la voiture."""
+    params = charger_config("config_vehicule.json")
+    assert acceleration(30.0, 0.0, 0.0, 0.0, params) < 0.0
+
+
+# ---------------------------------------------------------------------------
+# Pas d'Euler
+# ---------------------------------------------------------------------------
+
+def test_pas_euler_calcul():
+    """10 m/s + 0.5 s * 2 m/s² = 11 m/s."""
+    assert pas_euler(10.0, 2.0, 0.5) == pytest.approx(11.0)
+
+
+def test_pas_euler_pas_de_vitesse_negative():
+    """Un fort freinage ne doit pas faire passer la vitesse sous 0."""
+    assert pas_euler(0.1, -5.0, 0.1) == pytest.approx(0.0)

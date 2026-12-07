@@ -67,3 +67,30 @@ def force_roulement(vitesse, pente, params):
     angle = math.atan(pente)
 
     return crr * masse * gravite * math.cos(angle)
+
+
+def acceleration(vitesse, force_moteur, pente, vitesse_vent, params):
+    """
+    Accélération du véhicule (m/s²), tirée du bilan des forces (exigence F1) :
+
+    m * dv/dt = F_moteur - F_aero - F_roulement - F_pente
+    """
+    forces_resistantes = (force_aero(vitesse, vitesse_vent, params)
+                          + force_roulement(vitesse, pente, params)
+                          + force_pente(pente, params))
+
+    force_totale = force_moteur - forces_resistantes
+
+    return force_totale / params["masse_kg"]
+
+
+def pas_euler(vitesse, accel, dt):
+    """
+    Un pas d'intégration d'Euler explicite : v(k+1) = v(k) + dt * a(k).
+
+    La vitesse est bornée à 0 : on simule une voiture qui avance,
+    elle ne part pas en marche arrière.
+    """
+    nouvelle_vitesse = vitesse + dt * accel
+
+    return max(nouvelle_vitesse, 0.0)
