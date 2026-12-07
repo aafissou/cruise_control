@@ -1,0 +1,8 @@
+{
+    "masse_kg": 1200.0,
+    "coefficient_trainee_Cd": 0.30,
+    "surface_frontale_m2": 2.2,
+    "coefficient_roulement_Crr": 0.012,
+    "masse_volumique_air_kg_m3": 1.225,
+    "gravite_m_s2": 9.81
+}
