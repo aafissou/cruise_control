@@ -29,6 +29,18 @@ class PID:
         self.integrale = 0.0
         self.mesure_precedente = None
 
+    def demarrer_en_regime_etabli(self, force, mesure):
+        """
+        Prépare le PID comme s'il tenait déjà la vitesse depuis longtemps.
+
+        En régime établi l'erreur est nulle, donc toute la force vient du terme
+        intégral : on choisit l'intégrale pour que Ki * intégrale = force.
+        Un correcteur sans terme intégral (P seul) ne peut pas être préparé ainsi.
+        """
+        if self.ki != 0:
+            self.integrale = force / self.ki
+        self.mesure_precedente = mesure
+
     def calculer(self, consigne, mesure, dt):
         """Calcule la force moteur (saturée) à appliquer pour ce pas de temps."""
         erreur = consigne - mesure
