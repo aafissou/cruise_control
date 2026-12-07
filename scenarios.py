@@ -4,9 +4,11 @@ Scénarios de test et simulation en boucle fermée (véhicule + PID).
 Un scénario décrit l'évolution dans le temps de la consigne, de la pente
 et du vent (exigence F4). À chaque pas de temps :
     1. le PID compare la consigne à la vitesse mesurée et calcule une force ;
-    2. le véhicule avance d'un pas d'Euler avec cette force.
+    2. cette force n'est appliquée qu'après le retard du moteur (file d'attente) ;
+    3. le véhicule avance d'un pas d'Euler avec la force appliquée.
 """
 
+from collections import deque
 from dataclasses import dataclass
 from typing import Callable
 
@@ -101,7 +103,7 @@ def simuler_regulation(params, pid, scenario, dt):
     (comme si le régulateur tenait déjà la vitesse depuis longtemps).
 
     Renvoie quatre tableaux numpy : instants (s), vitesses (m/s),
-    consignes (m/s) et forces moteur (N).
+    consignes (m/s) et forces moteur réellement appliquées (N).
     """
     nombre_pas = int(round(scenario.duree / dt))
     temps = np.linspace(0.0, nombre_pas * dt, nombre_pas + 1)
@@ -111,14 +113,20 @@ def simuler_regulation(params, pid, scenario, dt):
     vitesses[0] = scenario.vitesse_initiale
 
     pid.reinitialiser()
+    force_initiale = 0.0
     if scenario.vitesse_initiale > 0:
         force_initiale = force_equilibre(scenario.vitesse_initiale, scenario.pente(0.0),
                                          scenario.vent(0.0), params)
         pid.demarrer_en_regime_etabli(force_initiale, scenario.vitesse_initiale)
 
+    # Retard moteur : une force commandée maintenant n'agit que `retard` secondes plus tard.
+    nombre_pas_retard = int(round(params["retard_moteur_s"] / dt))
+    commandes_en_attente = deque([force_initiale] * nombre_pas_retard)
+
     for k in range(nombre_pas):
         t = temps[k]
-        forces[k] = pid.calculer(consignes[k], vitesses[k], dt)
+        commandes_en_attente.append(pid.calculer(consignes[k], vitesses[k], dt))
+        forces[k] = commandes_en_attente.popleft()
         accel = acceleration(vitesses[k], forces[k], scenario.pente(t), scenario.vent(t), params)
         vitesses[k + 1] = pas_euler(vitesses[k], accel, dt)
 

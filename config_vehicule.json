@@ -1,10 +1,11 @@
 {
     "masse_kg": 1200.0,
-    "coefficient_trainee_Cd": 0.30,
+    "coefficient_trainee_Cd": 0.3,
     "surface_frontale_m2": 2.2,
     "coefficient_roulement_Crr": 0.012,
     "masse_volumique_air_kg_m3": 1.225,
     "gravite_m_s2": 9.81,
     "force_moteur_max_N": 4000.0,
-    "force_moteur_min_N": 0.0
+    "force_moteur_min_N": 0.0,
+    "retard_moteur_s": 0.5
 }
